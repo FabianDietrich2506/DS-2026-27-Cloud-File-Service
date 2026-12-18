@@ -179,6 +179,18 @@ def session( s ):
 			else:
 				sendOK( s )
 
+		elif message.startswith( szasar.Command.Rename ):
+			if state != State.Main or user == 0:
+				sendER( s, 7 )
+				continue
+			try:
+				old, new = message[4:].split( '?' )
+				os.rename( os.path.join( FILES_PATH, old ), os.path.join( FILES_PATH, new ) )
+			except:
+				sendER( s, 14 )
+			else:
+				sendOK( s )
+
 		elif message.startswith( szasar.Command.Exit ):
 			sendOK( s )
 			return

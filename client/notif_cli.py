@@ -3,7 +3,7 @@
 import ctypes, ctypes.util, os, struct, sys
 
 # Menu options from cli_fich.py 
-UPLOAD, DELETE, MKDIR, RMDIR, EXIT = 3, 4, 5, 6, 7
+UPLOAD, DELETE, MKDIR, RMDIR, RENAME, EXIT = 3, 4, 5, 6, 7, 8
 
 # inotify constants
 IN_CLOSE_WRITE = 0x00000008	# file opened for writing and closed
@@ -81,6 +81,7 @@ if __name__ == "__main__":
 	log( "Watching {}".format( directory ) )
 	send( user, password )
 
+	moved_from = None		# old name of a renamed file, waiting for its new name
 	try:
 		for mask, name in events( fd ):
 			if mask & IN_Q_OVERFLOW:
@@ -94,6 +95,14 @@ if __name__ == "__main__":
 				continue
 
 			path = os.path.join( directory, name )
+			if mask & IN_MOVED_FROM and not mask & IN_ISDIR:
+				moved_from = name			# wait for the new name
+				continue
+			if mask & IN_MOVED_TO and moved_from:
+				log( "Rename {} -> {}".format( moved_from, name ) )
+				send( str( RENAME ), os.path.join( directory, moved_from ), path )
+				moved_from = None
+				continue
 			if mask & IN_ISDIR:		
 				if mask & ( IN_CREATE | IN_MOVED_TO ):
 					log( "Create directory " + name )

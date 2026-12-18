@@ -19,7 +19,8 @@ ER_MSG = (
 	"Error uploading file.",
 	"Error deleting file.",
 	"Error creating directory.",
-	"Error removing directory." )
+	"Error removing directory.",
+	"Error renaming file." )
 
 MKDIR_CMD, RMDIR_CMD = "MKDI", "RMDI"
 
@@ -38,9 +39,9 @@ def ask( prompt ):
 	return line.rstrip( "\r\n" )
 
 class Menu:
-	List, Download, Upload, Delete, MkDir, RmDir, Exit = range( 1, 8 )
+	List, Download, Upload, Delete, MkDir, RmDir, Rename, Exit = range( 1, 9 )
 	Options = ( "File list", "Download file", "Upload file", "Delete file",
-	            "Create directory", "Remove directory", "Exit" )
+	            "Create directory", "Remove directory", "Rename file", "Exit" )
 
 	def menu():
 		if not AUTO:
@@ -242,6 +243,14 @@ if __name__ == "__main__":
 				message = szasar.recvline( s ).decode( "ascii" )
 				if not iserror( message ):
 					print( "Directory {} has been removed successfully.".format( dirname ) )
+
+			elif option == Menu.Rename:
+				old = os.path.basename( ask( "File to rename: " ) )
+				new = os.path.basename( ask( "New name: " ) )
+				message = "{}{}?{}\r\n".format( szasar.Command.Rename, old, new )
+				s.sendall( message.encode( "ascii" ) )
+				if not iserror( szasar.recvline( s ).decode( "ascii" ) ):
+					print( "File renamed." )
 
 			elif option == Menu.Exit:
 				message = "{}\r\n".format( szasar.Command.Exit )
