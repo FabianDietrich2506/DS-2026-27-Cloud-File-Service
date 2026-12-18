@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-import ctypes, ctypes.util, os, struct, sys
+import ctypes, ctypes.util, hashlib, os, struct, sys
 
 # Menu options from cli_fich.py 
 UPLOAD, DELETE, MKDIR, RMDIR, RENAME, EXIT = 3, 4, 5, 6, 7, 8
@@ -82,6 +82,7 @@ if __name__ == "__main__":
 	send( user, password )
 
 	moved_from = None		# old name of a renamed file, waiting for its new name
+	sent = {}				# file name -> hash of the content last uploaded
 	try:
 		for mask, name in events( fd ):
 			if mask & IN_Q_OVERFLOW:
@@ -101,6 +102,7 @@ if __name__ == "__main__":
 			if mask & IN_MOVED_TO and moved_from:
 				log( "Rename {} -> {}".format( moved_from, name ) )
 				send( str( RENAME ), os.path.join( directory, moved_from ), path )
+				sent[name] = sent.pop( moved_from, None )
 				moved_from = None
 				continue
 			if mask & IN_ISDIR:		
@@ -111,9 +113,19 @@ if __name__ == "__main__":
 					log( "Remove directory " + name )
 					send( str( RMDIR ), path )
 			elif mask & ( IN_CLOSE_WRITE | IN_MOVED_TO ):
+				try:
+					with open( path, "rb" ) as f:
+						digest = hashlib.sha256( f.read() ).hexdigest()
+				except OSError:		# file already gone again
+					continue
+				if sent.get( name ) == digest:
+					log( "Unchanged " + name + ", not uploaded" )
+					continue
+				sent[name] = digest
 				log( "Upload " + name )
 				send( str( UPLOAD ), path )
 			elif mask & ( IN_DELETE | IN_MOVED_FROM ):
+				sent.pop( name, None )
 				log( "Delete " + name )
 				send( str( DELETE ), path )
 	except KeyboardInterrupt:
